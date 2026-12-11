@@ -1412,7 +1412,8 @@ const FALLBACK_WRITING = [
   {
     title: "Phone Storage Full. Time to Delete?",
     excerpt: "Few notifications inspire me to reevaluate my relationships quite like being told my phone is running out of storage.",
-    pubDate: "Dec 10, 2026",
+    pubDate: "Dec 11, 2026",
+    ts: "2026-12-11T01:14:51Z",
     link: "https://bridalpearson.medium.com/phone-storage-full-time-to-delete-0914a0ea1641",
     tag: "Life & Work",
     featured: true,
@@ -2180,12 +2181,16 @@ function WritingSection() {
               return f ? { ...m, excerpt: f.excerpt, tag: f.tag || m.tag } : m;
             });
             // Newly published posts the (cached) feed hasn't picked up yet
-            const newestLive = Math.max(...data.items.map((i) => Date.parse(i.pubDate) || 0));
+            const ts = (x) => Date.parse(x) || 0;
+            const oldestLive = Math.min(...data.items.map((i) => ts(i.pubDate)));
             const missing = curated.filter((c) =>
               !mapped.some((m) => idOf(c.link) === idOf(m.link) || norm(c.title) === norm(m.title)) &&
-              (Date.parse(c.pubDate) || 0) > newestLive
+              ts(c.ts || c.pubDate) > oldestLive
             );
-            setArticles([...missing, ...merged]);
+            const withTs = merged.map((m, i) => ({ ...m, _ts: ts(data.items[i].pubDate) }));
+            const all = [...missing.map((c) => ({ ...c, _ts: ts(c.ts || c.pubDate) })), ...withTs];
+            all.sort((a, b) => b._ts - a._ts);
+            setArticles(all);
             setLiveLoaded(true);
           }
         })
