@@ -2161,10 +2161,23 @@ function WritingSection() {
               pubDate: item.pubDate ? new Date(item.pubDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "",
               link: item.link || MEDIUM_PROFILE_URL,
               tag: inferTag(item.title || "", item.description || ""),
-              thumb: item.thumbnail || extractThumb(item.description || item.content || ""),
               readTime: estimateReadTime(item.content || item.description || ""),
             }));
-            setArticles(mapped);
+            const idOf = (l = "") => (l.match(/([0-9a-f]{10,})\/?$/) || [])[1] || l;
+            const norm = (t = "") => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+            const curated = FALLBACK_WRITING.map((f) => ({ ...f, readTime: undefined }));
+            // Curated copy (custom excerpt/tag) wins for posts the feed also has
+            const merged = mapped.map((m) => {
+              const f = curated.find((c) => idOf(c.link) === idOf(m.link) || norm(c.title) === norm(m.title));
+              return f ? { ...m, excerpt: f.excerpt, tag: f.tag || m.tag } : m;
+            });
+            // Newly published posts the (cached) feed hasn't picked up yet
+            const newestLive = Math.max(...data.items.map((i) => Date.parse(i.pubDate) || 0));
+            const missing = curated.filter((c) =>
+              !mapped.some((m) => idOf(c.link) === idOf(m.link) || norm(c.title) === norm(m.title)) &&
+              (Date.parse(c.pubDate) || 0) > newestLive
+            );
+            setArticles([...missing, ...merged]);
             setLiveLoaded(true);
           }
         })
@@ -2225,7 +2238,7 @@ function WritingSection() {
                 <span style={{ fontSize: 11, color: "var(--text3)", letterSpacing: "0.06em" }}>{featured.pubDate}</span>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: featured.thumb ? "1fr auto" : "1fr", gap: 32, alignItems: "start" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 32, alignItems: "start" }}>
                 <div>
                   <div className="writing-title">{featured.title}</div>
                   <div className="writing-excerpt">{featured.excerpt}</div>
@@ -2237,19 +2250,6 @@ function WritingSection() {
                     <span style={{ color: "var(--accent2)" }}>Read on Medium →</span>
                   </div>
                 </div>
-                {featured.thumb && (
-                  <img
-                    src={featured.thumb}
-                    alt=""
-                    style={{
-                      width: 140, height: 100, objectFit: "cover",
-                      borderRadius: 8, opacity: 0.85,
-                      border: "1px solid var(--border)",
-                      flexShrink: 0,
-                    }}
-                    onError={e => { e.currentTarget.style.display = "none"; }}
-                  />
-                )}
               </div>
             </div>
           </a>
@@ -2272,18 +2272,6 @@ function WritingSection() {
                     <span style={{ fontSize: 10, color: "var(--accent)", letterSpacing: "0.15em" }}>{w.tag}</span>
                     <span style={{ fontSize: 11, color: "var(--text3)" }}>{w.pubDate}</span>
                   </div>
-                  {w.thumb && (
-                    <img
-                      src={w.thumb}
-                      alt=""
-                      style={{
-                        width: "100%", height: 120, objectFit: "cover",
-                        borderRadius: 6, marginBottom: 16, opacity: 0.8,
-                        border: "1px solid var(--border)",
-                      }}
-                      onError={e => { e.currentTarget.style.display = "none"; }}
-                    />
-                  )}
                   <div className="writing-title" style={{ fontSize: "1rem", marginBottom: 10 }}>{w.title}</div>
                   <div className="writing-excerpt" style={{ fontSize: 13, marginBottom: 20, flex: 1 }}>{w.excerpt}</div>
                   <div className="writing-meta" style={{ marginTop: "auto" }}>
